@@ -95,6 +95,8 @@
     font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:0;
   }
   .poi-lg .cut{margin-left:10px; padding-left:10px; border-left-width:2px}
+  /* 白抜きバッジ（WS など）。区切り線も文字色に合わせる */
+  .poi.ol .cut{border-left-color:currentColor}
 
   /* 関門時間の表示切替（地図右上） */
   .cutctl{
@@ -303,7 +305,7 @@
     <div class="foot">
       出典：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>（国土地理院）／
       コース図は主催者提供のGPXをもとに作成。距離・累積標高は地理院標高DEM（5mメッシュ）で再計算した実測値です。
-      <b style="color:var(--ink)">［build v23：地図バッジを拡大］</b>
+      <b style="color:var(--ink)">［build v24：ウォーターステーション（WS）を追加］</b>
     </div>
   </div>
 </div>
@@ -350,10 +352,11 @@ for(const k of ORDER){
 
 // ===== 地点（エイド等）の種別 ========================================
 // 種別を増やすときはここに1行足すだけ
+// outline:true は白地＋色枠の白抜きバッジ（エイドと見分けるため）
 const POI_TYPES = {
   start:  { label:'スタート／ゴール',       color:'#17241d', glyph:'S' },
   aid:    { label:'エイドステーション',     color:'#e07a1f', glyph:'A' },
-  water:  { label:'ウォーターステーション', color:'#2f8fa8', glyph:'W' },
+  water:  { label:'ウォーターステーション', color:'#2f8fa8', glyph:'W', outline:true },
   toilet: { label:'トイレ',                 color:'#7a6fa0', glyph:'T' }
 };
 
@@ -370,6 +373,8 @@ const POIS = [
 
   { id:'oike',     name:'大池林道',   type:'aid', code:'A1', at:{ expert:5.83 } },
   { id:'nishikama',name:'西鎌倉',     type:'aid', code:'A2', at:{ expert:13.59 } },
+  { id:'ws1',      name:'金剛寺池',   type:'water', code:'WS', at:{ expert:17.05 },
+    note:'水のみ（補給食はありません）' },
   { id:'atago',    name:'愛宕山下',   type:'aid', code:'A3', at:{ expert:22.31 },
     cutoff:{ expert:'14:30' } },
   { id:'fukinoto', name:'ふきのとう', type:'aid', code:'A4', at:{ expert:25.40 },
@@ -431,6 +436,15 @@ for(const p of POIS){
 // ----- 表示ラベルは POI 固有の code を全コース共通で使う -------------
 for(const p of POIS){
   if(!p.code) p.code = POI_TYPES[p.type].glyph;
+}
+// ----- バッジの配色（塗り／文字／縁）--------------------------------
+function badgeColors(t){
+  return t.outline ? { fill:'#fff', ink:t.color, edge:t.color }
+                   : { fill:t.color, ink:'#fff', edge:'#fff' };
+}
+function badgeCss(t){
+  const b=badgeColors(t);
+  return `background:${b.fill};color:${b.ink};border-color:${b.edge}`;
 }
 function poisOf(k){
   return POIS.filter(p=>p.courses[k]).sort((a,b)=>a.courses[k].km-b.courses[k].km);
@@ -502,12 +516,12 @@ function renderPois(keys, big){
     const badge = p.code + (cut ? `<span class="cut">${cut}</span>` : '');
     L.marker([p.lat, p.lon], {
       icon: L.divIcon({ className:'', iconSize:sz, iconAnchor:an, html:
-        `<div class="poi${big?' poi-lg':''}" style="background:${t.color}">${badge}</div>` }),
+        `<div class="poi${big?' poi-lg':''}${t.outline?' ol':''}" style="${badgeCss(t)}">${badge}</div>` }),
       zIndexOffset: 500
     }).addTo(poiLayer)
      .bindTooltip(`${p.code} ${p.name}`, {direction:'top', offset:[0,-16]})
      .bindPopup(
-       `<div class="pop"><span class="code" style="background:${t.color}">${p.code}</span><b>${p.name}</b><span class="ty" style="background:${t.color}">${t.label}</span>`
+       `<div class="pop"><span class="code" style="${badgeCss(t)};border:1px solid">${p.code}</span><b>${p.name}</b><span class="ty" style="background:${t.color}">${t.label}</span>`
        + (p.note?`<div class="note">${p.note}</div>`:'')
        + `<table>${rows}</table></div>`);
   }
@@ -548,13 +562,14 @@ for(const k of ORDER){
   // 地点マーカー（標高グラフ上）
   let marks='';
   for(const p of poisOf(k)){
-    const info=p.courses[k], t=POI_TYPES[p.type];
+    const info=p.courses[k], t=POI_TYPES[p.type], bc=badgeColors(t);
     const x=c.X(info.km);
     marks += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${M.t+9}" y2="${H-M.b}"
                     stroke="${t.color}" stroke-width=".9" stroke-dasharray="2.5 2.5" opacity=".75"/>`
-           + `<rect x="${(x-8.5).toFixed(1)}" y="${M.t-2}" width="17" height="12" rx="6" fill="${t.color}"/>`
+           + `<rect x="${(x-8.5).toFixed(1)}" y="${M.t-2}" width="17" height="12" rx="6"
+                    fill="${bc.fill}"${t.outline?` stroke="${t.color}" stroke-width="1"`:''}/>`
            + `<text x="${x.toFixed(1)}" y="${M.t+6.5}" text-anchor="middle"
-                    font-size="8" font-weight="700" fill="#fff">${p.code}</text>`
+                    font-size="8" font-weight="700" fill="${bc.ink}">${p.code}</text>`
            + `<title>${p.code} ${p.name}（${t.label}） ${info.km.toFixed(2)} km`
            + `${info.cutoff ? ' ／ 関門 '+info.cutoff : ''}</title>`;
   }
@@ -644,7 +659,7 @@ for(const k of ORDER){
     + `<th class="num">関門</th></tr></thead><tbody>`;
   for(const p of POIS){
     const ty=POI_TYPES[p.type];
-    html += `<tr><td><span class="c" style="background:${ty.color}">${p.code}</span> ${p.name}`
+    html += `<tr><td><span class="c" style="${badgeCss(ty)};border:1px solid">${p.code}</span> ${p.name}`
           + `<span style="color:var(--muted)"> ・${ty.label}</span></td>`
           + cols.map(k=>{
               const i=p.courses[k];
@@ -918,8 +933,10 @@ function drawProfile(ctx, k, ox, oy, w, h, showBadge){
       ctx.font = `700 ${(bh*0.58).toFixed(1)}px "Hiragino Kaku Gothic ProN",sans-serif`;
       const bw = Math.max(bh*1.5, ctx.measureText(p.code).width + bh*0.7);
       roundRect(ctx, px-bw/2, pt-bh*1.35, bw, bh, bh/2);
-      ctx.fillStyle = t.color; ctx.fill();
-      ctx.fillStyle = '#fff';
+      const bc = badgeColors(t);
+      ctx.fillStyle = bc.fill; ctx.fill();
+      if(t.outline){ ctx.strokeStyle = t.color; ctx.lineWidth = bh*0.09; ctx.stroke(); }
+      ctx.fillStyle = bc.ink;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(p.code, px, pt - bh*1.35 + bh*0.54);
     }
@@ -1052,9 +1069,10 @@ async function buildCanvas(onProgress){
       const inner = cut ? cw + gap*2 + tw : cw;           // 文字部分の全幅
       const bw2=Math.max(BH*1.45, inner + BH*0.75);
       roundRect(ctx, X-bw2/2, Y-BH/2, bw2, BH, BH/2);
-      ctx.fillStyle=t.color; ctx.fill();
-      ctx.strokeStyle='#fff'; ctx.lineWidth=BH*0.13; ctx.stroke();
-      ctx.fillStyle='#fff';
+      const bc=badgeColors(t);
+      ctx.fillStyle=bc.fill; ctx.fill();
+      ctx.strokeStyle=bc.edge; ctx.lineWidth=BH*0.13; ctx.stroke();
+      ctx.fillStyle=bc.ink;
       if(!cut){
         ctx.font=fCode; ctx.fillText(p.code, X, Y+BH*0.02);
       }else{
@@ -1062,9 +1080,9 @@ async function buildCanvas(onProgress){
         ctx.textAlign='left';
         ctx.font=fCode; ctx.fillText(p.code, x0, Y+BH*0.02);
         const sx = x0 + cw + gap;                          // 区切り線
-        ctx.fillStyle='rgba(255,255,255,.65)';
+        ctx.fillStyle=t.outline ? t.color : 'rgba(255,255,255,.65)';
         ctx.fillRect(sx - BH*0.025, Y-BH*0.28, BH*0.05, BH*0.56);
-        ctx.fillStyle='#fff';
+        ctx.fillStyle=bc.ink;
         ctx.font=fCut; ctx.fillText(cut, sx + gap, Y+BH*0.02);
         ctx.textAlign='center';
       }
