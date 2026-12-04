@@ -1,4 +1,4 @@
-// 実績データの全プール（29件）
+// 実績データの全プール（28件）
 // UI: 6件ずつ表示、8秒ごとに自動スライド
 // 並び順: インパクト重視→クラウド/モダン技術→制御系→計測系→データ/通信
 
@@ -56,10 +56,6 @@ export const works: Work[] = [
   {
     title: 'Rust 製デスクトップエージェント開発',
     tags: ['Rust', 'Desktop', 'Agent', 'Cross-platform'],
-  },
-  {
-    title: 'AWS コスト最適化ツール開発',
-    tags: ['AWS', 'Python', 'Cost Optimization'],
   },
   {
     title: 'デスクトップ常駐型の開発・監視ツール',
